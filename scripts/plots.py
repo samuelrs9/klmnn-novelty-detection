@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from matplotlib.figure import Figure
+from matplotlib.patches import Patch
 
 from .manager import DETECTORS, load_splits
 from .reporting import METRICS, read_metric_rows
@@ -13,6 +14,57 @@ from .reporting import METRICS, read_metric_rows
 
 _COLORS = {-1: "#aaaaaa", 1: "#356eb3", 2: "#ce5034", 3: "#1c8a6a"}
 _PARAMETER_LABELS = {"n_neighbors": "K", "min_neighbors": "kappa"}
+
+
+def plot_demo(rows, *, path=None):
+    """Draw the training data and seven decision regions in one row per dataset."""
+    views = {
+        "lines": ("Horizontal lines", (-1.05, 1.05), (-0.5, 0.5)),
+        "parabolas": ("Parabolas", (-1.05, 1.05), (-0.3, 1.28)),
+        "circles": ("Concentric circles", (-0.85, 0.85), (-0.64, 0.64)),
+    }
+    methods = {"knn": "KNN", "lmnn": "LMNN", "klmnn": "KLMNN", "knfst": "KNFST",
+               "osvm": "OSVM", "mcsvm": "MCSVM", "kpca": "KPCANOV"}
+    known_color = "0.55"
+    size = (15.5, 1.5 * len(rows) + 0.9)
+    if path is None:
+        from matplotlib import pyplot as plt
+
+        fig = plt.figure(figsize=size)
+    else:
+        fig = Figure(figsize=size)
+    axes = fig.subplots(len(rows), 1 + len(methods), squeeze=False)
+    fig.subplots_adjust(left=0.035, right=0.995, top=1 - 0.36 / fig.get_figheight(),
+                        bottom=0.5 / fig.get_figheight(), wspace=0.08, hspace=0.14)
+    for ax, title in zip(axes[0], ("Training data", *methods.values())):
+        ax.set_title(title, fontsize=11)
+
+    for panels, (name, (data, masks)) in zip(axes, rows.items()):
+        label, xlim, ylim = views[name]
+        for ax in panels:
+            ax.set(xlim=xlim, ylim=ylim, xticks=[], yticks=[])
+            if name == "circles":
+                ax.set_aspect("equal")
+            for spine in ax.spines.values():
+                spine.set_color("0.72")
+        training = panels[0]
+        training.set_ylabel(label, fontsize=10)
+        for cls, marker, color, size in ((1, "o", _COLORS[1], 10), (2, "s", _COLORS[2], 9),
+                                         (3, "X", "#222222", 22)):
+            training.scatter(*data.xtrain[data.ytrain == cls].T, color=color,
+                             marker=marker, s=size, linewidths=0, label=f"Class {cls}")
+        for ax, method in zip(panels[1:], methods):
+            ax.scatter(*data.xtest[~masks[method]].T, marker="s", s=0.9,
+                       color=known_color, linewidths=0, rasterized=True)
+
+    handles, _ = axes[0, 0].get_legend_handles_labels()
+    handles.extend([Patch(facecolor=known_color, label="Accepted as known"),
+                    Patch(facecolor="white", edgecolor="0.65", label="Rejected as novel")])
+    fig.legend(handles=handles, loc="lower center", ncols=len(handles), frameon=False)
+    if path is None:
+        plt.show()
+    else:
+        fig.savefig(path, dpi=200)
 
 
 def decision_regions(output_dir, dataset, title, *, y_limits, equal_aspect=False):
