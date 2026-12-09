@@ -23,6 +23,12 @@ experiments/simulation/*
 compared_methods/*.asv
 experiments/*.asv
 
+# Python package and local environments
+__pycache__/
+*.egg-info/
+/build/
+/dist/
+/.venv/
 
 
 
