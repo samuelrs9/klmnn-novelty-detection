@@ -43,14 +43,15 @@ class NoveltyNeighbors:
             is_novel[remaining] = distances[:, 0] >= radius
         return is_novel
 
-    def vote(self, point):
+    def vote(self, point, radii=None):
         """Use every valid neighbor in the final batch, as in the MATLAB detector."""
+        radii = self.radii if radii is None else radii
         count = self.n_neighbors
-        max_radius = self.radii.max()
+        max_radius = radii.max()
         while True:
             distances, indices = self._query(point, count)
             labels = self.labels[indices]
-            valid = labels[distances < self.radii[labels]]
+            valid = labels[distances < radii[labels]]
             if len(valid) >= self.n_neighbors or distances[-1] > max_radius or count == self.tree.n:
                 # Encoded classes are sorted, so argmax breaks a vote tie by class order.
                 return np.bincount(valid).argmax()
@@ -70,7 +71,7 @@ class NoveltyNeighbors:
 
 
 class _Embedding(Protocol):
-    def fit_transform(self, X, labels): ...
+    def fit_transform(self, X, labels, *, progress=None): ...
 
     def transform(self, X): ...
 
@@ -99,7 +100,7 @@ class KNNNoveltyDetector:
         self.novelty_label = novelty_label
         self._fitted = None
 
-    def fit(self, X, y):
+    def fit(self, X, y, *, progress=None):
         """Fit using samples from known classes, with one label per row."""
         X = samples(X)
         classes, labels, counts, novelty, dtype = encode_labels(y, len(X), self.novelty_label)
@@ -115,7 +116,7 @@ class KNNNoveltyDetector:
             raise ValueError("each class needs at least n_neighbors + 1 training samples")
 
         embedding = self._new_embedding()
-        embedded = X if embedding is None else embedding.fit_transform(X, labels)
+        embedded = X if embedding is None else embedding.fit_transform(X, labels, progress=progress)
         neighbors = NoveltyNeighbors(embedded, labels, self.n_neighbors, self.min_neighbors, self.threshold)
         self._fitted = _FittedDetector(X.shape[1], classes, novelty, dtype, embedding, neighbors)
         return self
@@ -142,11 +143,7 @@ class KNNNoveltyDetector:
     def predict_novelty(self, X, *, threshold=None, min_neighbors=None):
         """Return a novelty mask, optionally varying rejection settings after fitting."""
         fitted = self._require_fitted()
-        radii = None
-        if threshold is not None:
-            if not isinstance(threshold, Real) or not np.isfinite(threshold) or threshold < 0:
-                raise ValueError("threshold must be a finite nonnegative number")
-            radii = threshold * fitted.neighbors.radius_statistics["unscaled_radius"]
+        radii = self._prediction_radii(fitted, threshold)
         if min_neighbors is not None:
             positive_integer(min_neighbors, "min_neighbors")
             if min_neighbors > fitted.neighbors.n_neighbors:
@@ -154,15 +151,24 @@ class KNNNoveltyDetector:
         return fitted.neighbors.novelty_mask(_transform_samples(X, fitted), radii=radii,
                                             min_neighbors=min_neighbors)
 
-    def predict(self, X):
-        """Return known class labels or ``novelty_label`` for rejected samples."""
+    def predict(self, X, *, threshold=None):
+        """Classify samples, optionally varying the rejection threshold after fitting."""
         fitted = self._require_fitted()
         embedded = _transform_samples(X, fitted)
-        is_novel = fitted.neighbors.novelty_mask(embedded)
+        radii = self._prediction_radii(fitted, threshold)
+        is_novel = fitted.neighbors.novelty_mask(embedded, radii=radii)
         predictions = np.full(len(embedded), fitted.novelty_label, dtype=fitted.prediction_dtype)
         for i in np.flatnonzero(~is_novel):
-            predictions[i] = fitted.classes[fitted.neighbors.vote(embedded[i])]
+            predictions[i] = fitted.classes[fitted.neighbors.vote(embedded[i], radii)]
         return predictions
+
+    @staticmethod
+    def _prediction_radii(fitted, threshold):
+        if threshold is None:
+            return fitted.neighbors.radii
+        if not isinstance(threshold, Real) or not np.isfinite(threshold) or threshold < 0:
+            raise ValueError("threshold must be a finite nonnegative number")
+        return threshold * fitted.neighbors.radius_statistics["unscaled_radius"]
 
     def _new_embedding(self) -> _Embedding | None:
         return None

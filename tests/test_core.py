@@ -35,6 +35,13 @@ class NoveltyDetectorTests(unittest.TestCase):
         model.fit(X, [22, 22, 22, 11, 11, 11])
         assert_array_equal(model.predict([[0]]), [11])
 
+    def test_prediction_threshold_applies_to_rejection_and_class_vote(self):
+        model = KNNNoveltyDetector(n_neighbors=1, min_neighbors=1, threshold=0.3)
+        model.fit([[0], [1], [10], [11]], [1, 1, 2, 2])
+        queries = [[0.6], [9.4], [5]]
+        assert_array_equal(model.predict(queries, threshold=0.8), [1, 2, -1])
+        assert_array_equal(model.predict(queries), [-1, -1, -1])
+
     def test_label_mapping_and_small_classes(self):
         model = KNNNoveltyDetector(n_neighbors=1, min_neighbors=1)
         model.fit([[0], [1], [10], [11]], ["a", "a", "b", "b"])

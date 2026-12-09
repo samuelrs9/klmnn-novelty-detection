@@ -17,6 +17,18 @@ From the repository root, install the package with plotting support.
 python -m pip install -e '.[plots]'
 ```
 
+## Interactive browser demo
+
+From the repository root, start the local explorer. It opens in your browser and runs the Python detectors on your machine.
+
+```bash
+novelty-browser
+```
+
+Choose a simulated dataset or **Custom points**. Set the number of classes, select a drawing class, then click anywhere in the feature-space frame to add points. Use **Remove** to delete a nearby point. Choose a detector, adjust its training parameters, and click **Fit model**. The training log shows fit progress and elapsed time. Accepted regions use muted class colors, and novel regions appear light gray. Kernel PCA shows a single accepted region because it detects novelty without assigning known classes. Change the threshold and click **Apply** to update the region using the fitted model. Editing points or training parameters requires training again.
+
+Use the **+** and **−** buttons or scroll over the plot to zoom. Hold the middle mouse button and drag to pan. Click the zoom percentage to return to the full view. The **Testing grid** menu offers scales from 1× to 5×, with grid heights of 240, 480, 720, 960, and 1280 samples. The width follows the drawing frame. Changing the scale or resizing the plot redraws the decision regions using the fitted model. The canvas also samples the simulated curves to show narrow accepted regions. Edits stay in the current browser tab. Use `novelty-browser --no-open --port 8765` to open the printed URL yourself. Press Ctrl+C in the terminal to stop the server.
+
 ## Simulated demo
 
 Generate a decision-region plot in the style of Figure 5. The demo uses fixed hyperparameters for each dataset and method. It runs without a grid search.

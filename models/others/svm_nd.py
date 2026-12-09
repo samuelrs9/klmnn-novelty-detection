@@ -57,12 +57,15 @@ class OneClassSVMNoveltyDetector(_SVMNoveltyDetector):
         self.nu = nu
         self.novelty_label = novelty_label
 
-    def fit(self, X, y):
+    def fit(self, X, y, *, progress=None):
         X = samples(X)
         classes, labels, _, novelty, dtype = encode_labels(y, len(X), self.novelty_label)
         options = _svm_kernel(self.kernel, self.kernel_width, self.degree)
-        models = [OneClassSVM(nu=self.nu, **options).fit(X[labels == i])
-                  for i in range(len(classes))]
+        models = []
+        for i in range(len(classes)):
+            if progress is not None:
+                progress(f"Fitting one-class SVM {i + 1} of {len(classes)}")
+            models.append(OneClassSVM(nu=self.nu, **options).fit(X[labels == i]))
         self._set_fitted(models, classes, novelty, dtype, X.shape[1], threshold=0)
         return self
 
@@ -86,7 +89,7 @@ class MultiClassSVMNoveltyDetector(_SVMNoveltyDetector):
         self.random_state = random_state
         self.novelty_label = novelty_label
 
-    def fit(self, X, y):
+    def fit(self, X, y, *, progress=None):
         X = samples(X)
         classes, labels, counts, novelty, dtype = encode_labels(y, len(X), self.novelty_label)
         if len(classes) < 2 or counts.min() < 2:
@@ -101,8 +104,11 @@ class MultiClassSVMNoveltyDetector(_SVMNoveltyDetector):
             n_splits=min(self.calibration_cv, int(counts.min())), shuffle=True,
             random_state=self.random_state,
         )
-        models = [_calibrate(SVC(C=self.C, **options), X, labels == i, cv)
-                  for i in range(len(classes))]
+        models = []
+        for i in range(len(classes)):
+            if progress is not None:
+                progress(f"Fitting and calibrating SVM {i + 1} of {len(classes)}")
+            models.append(_calibrate(SVC(C=self.C, **options), X, labels == i, cv))
         self._set_fitted(models, classes, novelty, dtype, X.shape[1], threshold=self.threshold)
         return self
 

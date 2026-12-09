@@ -90,8 +90,10 @@ class KPCANoveltyDetector(BaseEstimator):
             gram, self._centerer.transform(gram), self._dual, diagonal, self._centerer.K_fit_all_
         )
 
-    def predict_novelty(self, X):
-        return self.score_samples(X) > self.threshold_ + self._error_tolerance
+    def predict_novelty(self, X, *, threshold=None):
+        scores = self.score_samples(X)
+        cutoff = self.threshold_ if threshold is None else threshold
+        return scores > cutoff + self._error_tolerance
 
     def predict(self, X):
         return np.where(self.predict_novelty(X), -1, 1)

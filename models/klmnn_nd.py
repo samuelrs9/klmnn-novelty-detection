@@ -72,9 +72,11 @@ class _KernelMetricEmbedding:
         self.projection = projection
         self.metric = metric
 
-    def fit_transform(self, X, labels):
+    def fit_transform(self, X, labels, *, progress=None):
         X = self.input_scaler.fit_transform(X)
-        return self.metric.fit_transform(self.projection.fit_transform(X), labels)
+        if progress is not None:
+            progress("Computing the kernel PCA projection")
+        return self.metric.fit_transform(self.projection.fit_transform(X), labels, progress=progress)
 
     def transform(self, X):
         X = self.input_scaler.transform(X)

@@ -44,16 +44,16 @@ class MetricEmbedding:
         self.max_iter = max_iter
         self.input_scaler = CenterScale()
 
-    def fit_transform(self, X, labels):
+    def fit_transform(self, X, labels, *, progress=None):
         X = self.input_scaler.fit_transform(X)
-        self.components_ = fit_lmnn(X, labels, self.n_neighbors, self.max_iter)
+        self.components_ = fit_lmnn(X, labels, self.n_neighbors, self.max_iter, progress=progress)
         return X @ self.components_.T
 
     def transform(self, X):
         return self.input_scaler.transform(X) @ self.components_.T
 
 
-def fit_lmnn(X, labels, n_neighbors, max_iter):
+def fit_lmnn(X, labels, n_neighbors, max_iter, *, progress=None):
     """Fit a full-dimensional transform with the squared-hinge LMNN objective."""
     class_sizes = np.bincount(labels)
     if len(class_sizes) < 2:
@@ -67,16 +67,29 @@ def fit_lmnn(X, labels, n_neighbors, max_iter):
         targets[indices] = indices[np.argsort(distances, axis=1, kind="stable")[:, :n_neighbors]]
 
     initial = svd(X - X.mean(axis=0), full_matrices=len(X) < X.shape[1])[2]
+    iteration = 0
+
+    def report_iteration(intermediate_result):
+        nonlocal iteration
+        iteration += 1
+        if iteration == 1 or iteration % 10 == 0:
+            progress(f"LMNN iteration {iteration} · loss {intermediate_result.fun:.6g}")
+
+    if progress is not None:
+        progress(f"Optimizing LMNN with {n_neighbors} target neighbors per point")
     result = minimize(
         lmnn_loss_gradient,
         initial.ravel(),
         args=(X, labels, targets),
         method="L-BFGS-B",
         jac=True,
+        callback=report_iteration if progress is not None else None,
         options={"maxiter": max_iter, "maxfun": max_iter, "gtol": 1e-5, "ftol": 1e-9},
     )
     if not np.isfinite(result.fun) or (not result.success and result.status != 1):
         raise RuntimeError(f"LMNN optimization failed ({result.message})")
+    if progress is not None:
+        progress(f"LMNN finished after {result.nit} iterations · loss {result.fun:.6g}")
     return result.x.reshape(initial.shape)
 
 
