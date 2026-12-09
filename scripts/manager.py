@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import sys
 from dataclasses import MISSING, dataclass, fields
+from datetime import UTC, datetime
 from importlib import import_module
 from importlib.util import find_spec
 from numbers import Real
@@ -22,7 +24,7 @@ from models.others import (
 
 from .datasets import Datasets
 from .metrics_report import MetricsReport
-from .reporting import KNN_METHODS, ranking_mcc, save_knn_grid, summarize_results, write_csv
+from .reporting import KNN_METHODS, ranking_mcc, save_knn_grid, summarize_results, write_class_scores, write_csv
 from .simple_split import data_train_test, mark_novelty, select_classes, train_test_indices
 from .synthetic_datasets import concentric_circles
 
@@ -45,6 +47,11 @@ STUDIES = {
     "parabolas": ".main_sim_2",
     "scaling": ".main_sim_4",
 }
+
+
+PAPER_HOLDOUT = {"glass": 3, "body": 9, "libras": 5}
+PAPER_STUDIES = ("lines", "parabolas", "circles", "iris", *PAPER_HOLDOUT, "uniform")
+MULTICLASS_METHODS = (*KNN_METHODS, "knfst", "mcsvm")
 
 
 @dataclass(frozen=True)
@@ -286,19 +293,50 @@ def _grids(dataset, points, max_neighbors, seed):
     }
 
 
-def main(dataset=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def create_run_directory(dataset):
+    while True:
+        timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        path = Path("scripts") / f"runs-{dataset}-{timestamp}"
+        try:
+            path.mkdir(parents=True)
+            return path
+        except FileExistsError:
+            continue
+
+
+def main(dataset=None, argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    paper = dataset is None and len(argv) > 0 and argv[0] == "paper"
+    parser = argparse.ArgumentParser(
+        description="Run the studies behind Tables 1–6." if paper else __doc__,
+        epilog=None if paper or dataset else "Use 'paper [study]' to run all or one of the paper studies.",
+    )
+    parser.add_argument("--grid-points", type=int, default=50 if paper else 3)
+    parser.add_argument("--repetitions", type=int, default=10)
+    parser.add_argument("--datasets-dir", type=Path, default=Path("datasets"))
+    if paper:
+        parser.prog += " paper"
+        parser.add_argument("study", choices=("all", *PAPER_STUDIES), nargs="?", default="all")
+        parser.set_defaults(seed=0, max_neighbors=5, method=None, plots=False, iris_file=None)
+        args = parser.parse_args(argv[1:])
+        if min(args.grid_points, args.repetitions) < 1:
+            parser.error("--grid-points and --repetitions must be positive")
+        studies = PAPER_STUDIES if args.study == "all" else (args.study,)
+        for study in studies:
+            args.dataset = study
+            args.output_dir = create_run_directory(study)
+            _run_study(args, paper=True)
+        return
+
     if dataset is None:
         parser.add_argument("dataset", choices=["iris", "circles", *STUDIES])
     else:
         parser.set_defaults(dataset=dataset)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--repetitions", type=int, default=10)
-    parser.add_argument("--grid-points", type=int, default=3)
+    parser.add_argument("--output-dir", type=Path,
+                        help="defaults to scripts/runs-<experiment>-<UTC timestamp>")
     parser.add_argument("--max-neighbors", type=int, default=3)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--method", choices=DETECTORS, action="append")
-    parser.add_argument("--datasets-dir", type=Path, default=Path("datasets"))
     parser.add_argument("--iris-file", type=Path)
     parser.add_argument("--plots", action="store_true", help="save PDF figures for the synthetic studies")
     parser.add_argument("--sweep", choices=["both", "samples", "dimensions"], default="both")
@@ -308,7 +346,7 @@ def main(dataset=None):
     parser.add_argument("--fixed-sample-count", type=int, default=800)
     parser.add_argument("--test-points", type=int, default=10_000, help="scaling test points per class")
     parser.add_argument("--test-repetitions", type=int, default=5)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if min(args.repetitions, args.grid_points, args.max_neighbors) < 1:
         parser.error("--repetitions, --grid-points, and --max-neighbors must be positive")
     if args.plots:
@@ -331,10 +369,33 @@ def main(dataset=None):
         minimum = 12 if set(methods) & {"knn", "lmnn", "klmnn", "mcsvm"} else 8
         if any(size < minimum for size in active_sizes):
             parser.error(f"the selected methods need at least {minimum} requested training samples per condition")
-    if args.dataset in STUDIES:
-        import_module(STUDIES[args.dataset], __package__).run(args)
-        print(f"Saved {args.dataset} experiment results to {args.output_dir}")
-        return
+    if args.output_dir is None:
+        args.output_dir = create_run_directory(args.dataset)
+    _run_study(args)
+
+
+def _run_study(args, *, paper=False):
+    if args.dataset == "uniform":
+        from .main_sim_4 import run_uniform
+
+        run_uniform(args, MULTICLASS_METHODS)
+        write_class_scores(args.output_dir, MULTICLASS_METHODS)
+    elif args.dataset in STUDIES:
+        study = import_module(STUDIES[args.dataset], __package__)
+        if paper and args.dataset in PAPER_HOLDOUT:
+            study.run(args, held_out_count=PAPER_HOLDOUT[args.dataset])
+        else:
+            study.run(args)
+        if paper and args.dataset == "parabolas":
+            from .predict import predict_from_run
+
+            predict_from_run(args.output_dir, knn_grid=True)
+    else:
+        _run_iris_or_circles(args, paper=paper)
+    print(f"Saved {args.dataset} experiment results to {args.output_dir}", flush=True)
+
+
+def _run_iris_or_circles(args, *, paper):
     rng = np.random.default_rng(args.seed)
     grids = _grids(args.dataset, args.grid_points, args.max_neighbors, args.seed)
     if args.method:
@@ -345,6 +406,11 @@ def main(dataset=None):
         splits = [ExperimentSplit.from_pool(X, y, 0.8, select_classes(y, 1, rng)[1], rng)
                   for _ in range(args.repetitions)]
         selected = manager.run_experiments(grids, splits)
+        if paper:
+            directory = args.output_dir / "prediction"
+            classifiers = {name: selected[name] for name in MULTICLASS_METHODS}
+            ExperimentManager(directory).run_evaluation_tests(classifiers, splits, validation_replay=True)
+            write_class_scores(directory, MULTICLASS_METHODS)
     else:
         data = concentric_circles(rng)
         splits = [ExperimentSplit.from_pool(data.X, data.y, 0.7, [-1], rng)
@@ -357,7 +423,6 @@ def main(dataset=None):
             from .plots import decision_regions
 
             decision_regions(args.output_dir, data, "Concentric circles", y_limits=(-1, 1), equal_aspect=True)
-    print(f"Saved {len(selected)} calibrated configurations to {args.output_dir / 'selected.json'}")
 
 
 if __name__ == "__main__":

@@ -12,13 +12,13 @@ import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
 from scipy.io import loadmat
 
-from experiments.datasets import Datasets
-from experiments.main_sim_4 import run as run_scaling
-from experiments.manager import ExperimentManager, ExperimentSplit
-from experiments.metrics_report import MetricsReport
-from experiments.predict import main as predict_main
-from experiments.simple_split import select_classes, train_test_indices
-from experiments.synthetic_datasets import concentric_circles, horizontal_lines, parabolas, uniform_distributions
+from scripts.datasets import Datasets
+from scripts.main_sim_4 import run as run_scaling
+from scripts.manager import ExperimentManager, ExperimentSplit, main as run_experiment
+from scripts.metrics_report import MetricsReport
+from scripts.predict import main as predict_main
+from scripts.simple_split import select_classes, train_test_indices
+from scripts.synthetic_datasets import concentric_circles, horizontal_lines, parabolas, uniform_distributions
 from models import KLMNNNoveltyDetector, KNNNoveltyDetector
 
 
@@ -93,6 +93,20 @@ class DataTests(unittest.TestCase):
 
 
 class ReportingTests(unittest.TestCase):
+    def test_manager_paper_iris_writes_validation_and_multiclass_reports(self):
+        datasets = Path(__file__).resolve().parents[1] / "datasets"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("scripts.manager.create_run_directory", return_value=root) as create_run:
+                run_experiment(argv=["paper", "iris", "--repetitions", "1", "--grid-points", "1",
+                                     "--datasets-dir", str(datasets)])
+            create_run.assert_called_once_with("iris")
+            with (root / "validation_summary.csv").open() as handle:
+                self.assertEqual(len(list(csv.DictReader(handle))), 7)
+            with (root / "prediction/class_scores.csv").open() as handle:
+                methods = {row["method"] for row in csv.DictReader(handle) if row["class"] == "macro avg"}
+            self.assertEqual(methods, {"knn", "lmnn", "klmnn", "knfst", "mcsvm"})
+
     def test_ordered_confusion_matrices_and_undefined_mcc(self):
         report = MetricsReport.from_labels([2, 2, 9, -1], [9, 2, 9, -1], labels=[2, 9, -1])
         assert_array_equal(report.confusion_matrix, [[1, 1, 0], [0, 1, 0], [0, 0, 1]])
@@ -159,7 +173,7 @@ class ReportingTests(unittest.TestCase):
                 assert_array_equal(splits["X_eval_0"], test.X_eval)
 
             (root / "calibration.csv").unlink()
-            with patch("sys.argv", ["klmnn-predict", directory]):
+            with patch("sys.argv", ["novelty-predict", directory]):
                 predict_main()
             with np.load(root / "prediction/predictions.npz") as predictions:
                 assert_array_equal(predictions["knn_0"], [2, -1])
@@ -167,7 +181,7 @@ class ReportingTests(unittest.TestCase):
             queries = root / "queries.npy"
             np.save(queries, [[121.0], [160.0]])
             output = root / "new"
-            with patch("sys.argv", ["klmnn-predict", directory, "--queries", str(queries),
+            with patch("sys.argv", ["novelty-predict", directory, "--queries", str(queries),
                                     "--output-dir", str(output)]):
                 predict_main()
             with np.load(output / "predictions.npz") as predictions:

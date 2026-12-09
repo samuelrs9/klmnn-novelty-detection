@@ -15,8 +15,8 @@ GRID = {
 }
 
 
-def run(args):
-    return run_class_holdout(args, Datasets.load_body_poses, GRID, extra_held_out=0)
+def run(args, *, held_out_count=None):
+    return run_class_holdout(args, Datasets.load_body_poses, GRID, held_out_count=held_out_count)
 
 
 if __name__ == "__main__":

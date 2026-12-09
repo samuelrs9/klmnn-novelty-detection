@@ -5,7 +5,7 @@ import csv
 import numpy as np
 
 from .protocols import run_synthetic
-from .reporting import summarize_results, write_csv
+from .reporting import KNN_METHODS, summarize_results, write_csv
 from .synthetic_datasets import uniform_distributions
 
 
@@ -21,6 +21,16 @@ GRID = {
     "osvm": {"kernel_width": (0.1, 1.5)},
     "mcsvm": {"kernel_width": (0.1, 1.5), "threshold": (0.0, 1.5)},
 }
+
+
+def run_uniform(args, classifiers):
+    """Evaluate the uniform-distribution condition from Table 5."""
+    rng = np.random.default_rng(args.seed)
+    data = uniform_distributions(rng, 1000, 10000, 10, repetitions=1)
+    grid = {name: GRID[name].copy() for name in classifiers}
+    for method in KNN_METHODS:
+        grid[method].update(n_neighbors=3, min_neighbors=1)
+    run_synthetic(args, data, grid, rng)
 
 
 def _run_condition(args, size, dimension):

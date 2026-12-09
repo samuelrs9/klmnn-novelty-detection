@@ -24,7 +24,7 @@ def parameter_grids(preset, args, splits):
     grids = {}
     for method in selected_methods:
         grid = {name: _grid_values(name, value, args.grid_points) for name, value in preset[method].items()}
-        if method in KNN_METHODS:
+        if method in KNN_METHODS and "n_neighbors" not in grid:
             grids[method] = [dict(grid, n_neighbors=[k], min_neighbors=list(range(1, k + 1)))
                              for k in range(1, max_neighbors + 1)]
         else:
@@ -44,11 +44,11 @@ def _grid_values(name, value, points):
     return np.linspace(*value, points).tolist()
 
 
-def run_class_holdout(args, loader, preset, extra_held_out):
+def run_class_holdout(args, loader, preset, extra_held_out=0, *, held_out_count=None):
     """Run the real-data protocol with scaling fitted on each training partition."""
     rng = np.random.default_rng(args.seed)
     X, y = loader(Datasets(args.datasets_dir))
-    n_held_out = len(np.unique(y)) // 4 + extra_held_out
+    n_held_out = len(np.unique(y)) // 4 + extra_held_out if held_out_count is None else held_out_count
     splits = []
     for _ in range(args.repetitions):
         _, held_out = select_classes(y, n_held_out, rng)

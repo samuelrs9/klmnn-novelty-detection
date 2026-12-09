@@ -32,7 +32,40 @@ def _prediction_settings(directory, methods, knn_grid):
     return settings
 
 
-def main():
+def predict_from_run(directory, *, methods=None, knn_grid=False, output_dir=None, splits_path=None,
+                     split=None, query_path=None):
+    """Refit saved settings and predict on saved splits or new query rows."""
+    source = splits_path
+    if source is None:
+        source = directory / "evaluation_splits.npz"
+        if not source.exists():
+            source = directory / "calibration_splits.npz"
+    output = output_dir or directory / "prediction"
+    settings = _prediction_settings(directory, methods, knn_grid)
+    index = 0 if query_path is not None and split is None else split
+    splits = load_splits(source, index=index)
+    if query_path is not None:
+        training = splits[0]
+        if query_path.suffix != ".npy":
+            raise ValueError("--queries requires a .npy file")
+        queries = np.load(query_path, allow_pickle=False)
+        if queries.ndim != 2 or queries.shape[1] != training.X_train.shape[1]:
+            raise ValueError("query rows must have the same feature count as the training rows")
+        if training.feature_mean is not None:
+            queries = (queries - training.feature_mean) / training.feature_scale
+        splits = [replace(training, X_eval=queries, y_eval=np.empty(0, dtype=int),
+                          eval_indices=np.arange(len(queries)))]
+    for group, selected in settings.items():
+        manager = ExperimentManager(output / group)
+        if query_path is None:
+            manager.run_evaluation_tests(selected, splits,
+                                         validation_replay=source.name == "calibration_splits.npz")
+        else:
+            manager.run_predictions(selected, splits)
+    print(f"Saved predictions from {source} to {output}")
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_directory", type=Path)
     parser.add_argument("--output-dir", type=Path, help="defaults to the prediction subdirectory")
@@ -41,39 +74,12 @@ def main():
     parser.add_argument("--split", type=int, help="use only this zero-based split")
     parser.add_argument("--queries", type=Path, help="predict new feature rows from a .npy file")
     parser.add_argument("--knn-grid", action="store_true", help="predict for every calibrated K/kappa pair")
-    args = parser.parse_args()
-    directory = args.run_directory
-    source = args.splits
-    if source is None:
-        source = directory / "evaluation_splits.npz"
-        if not source.exists():
-            source = directory / "calibration_splits.npz"
-    output = args.output_dir or directory / "prediction"
+    args = parser.parse_args(argv)
     try:
-        settings = _prediction_settings(directory, args.method, args.knn_grid)
-        index = 0 if args.queries is not None and args.split is None else args.split
-        splits = load_splits(source, index=index)
-        if args.queries is not None:
-            training = splits[0]
-            if args.queries.suffix != ".npy":
-                raise ValueError("--queries requires a .npy file")
-            queries = np.load(args.queries, allow_pickle=False)
-            if queries.ndim != 2 or queries.shape[1] != training.X_train.shape[1]:
-                raise ValueError("query rows must have the same feature count as the training rows")
-            if training.feature_mean is not None:
-                queries = (queries - training.feature_mean) / training.feature_scale
-            splits = [replace(training, X_eval=queries, y_eval=np.empty(0, dtype=int),
-                              eval_indices=np.arange(len(queries)))]
-        for group, selected in settings.items():
-            manager = ExperimentManager(output / group)
-            if args.queries is None:
-                manager.run_evaluation_tests(selected, splits,
-                                             validation_replay=source.name == "calibration_splits.npz")
-            else:
-                manager.run_predictions(selected, splits)
+        predict_from_run(args.run_directory, methods=args.method, knn_grid=args.knn_grid, output_dir=args.output_dir,
+                         splits_path=args.splits, split=args.split, query_path=args.queries)
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
-    print(f"Saved predictions from {source} to {output}")
 
 
 if __name__ == "__main__":

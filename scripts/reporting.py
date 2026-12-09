@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+from sklearn.metrics import classification_report
 
 from models import KNNNoveltyDetector
 
@@ -51,6 +52,21 @@ def write_csv(path, rows):
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+
+
+def write_class_scores(directory, methods):
+    """Pool predictions across splits and report scores for the trained class labels."""
+    with np.load(directory / "evaluation_splits.npz") as splits, np.load(directory / "predictions.npz") as saved:
+        indices = sorted(int(key.removeprefix("y_eval_")) for key in splits if key.startswith("y_eval_"))
+        actual = np.concatenate([splits[f"y_eval_{i}"] for i in indices])
+        labels = np.unique(actual[actual != -1])
+        rows = []
+        for method in methods:
+            predicted = np.concatenate([saved[f"{method}_{i}"] for i in indices])
+            report = classification_report(actual, predicted, labels=labels, output_dict=True, zero_division=0)
+            for label in [*map(str, labels), "macro avg", "weighted avg"]:
+                rows.append({"method": method, "class": label, **report[label]})
+    write_csv(directory / "class_scores.csv", rows)
 
 
 def knn_grid_results(calibration_rows):

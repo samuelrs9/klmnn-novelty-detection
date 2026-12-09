@@ -15,8 +15,8 @@ GRID = {
 }
 
 
-def run(args):
-    return run_class_holdout(args, Datasets.load_glass, GRID, extra_held_out=1)
+def run(args, *, held_out_count=None):
+    return run_class_holdout(args, Datasets.load_glass, GRID, extra_held_out=1, held_out_count=held_out_count)
 
 
 if __name__ == "__main__":

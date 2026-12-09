@@ -13,12 +13,12 @@ dependencies = ["numpy>=1.26", "scipy>=1.11", "scikit-learn>=1.4"]
 plots = ["matplotlib>=3.8"]
 
 [project.scripts]
-klmnn-demo = "experiments.cli:main"
-klmnn-experiment = "experiments.manager:main"
-klmnn-predict = "experiments.predict:main"
-klmnn-report = "experiments.reporting:main"
-klmnn-plot = "experiments.plots:main"
+novelty-demo = "scripts.cli:main"
+novelty-experiment = "scripts.manager:main"
+novelty-predict = "scripts.predict:main"
+novelty-report = "scripts.reporting:main"
+novelty-plot = "scripts.plots:main"
 
 [tool.setuptools.packages.find]
-include = ["models", "models.*", "experiments", "experiments.*"]
+include = ["models", "models.*", "scripts", "scripts.*"]
 namespaces = false
