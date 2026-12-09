@@ -1,28 +1,35 @@
 libraries_/
 datasets/mnist/
+/scripts/runs-*/
 
-experiments/body/
-experiments/out_body/
-experiments/iris/
-experiments/out_iris/
-experiments/libras/
-experiments/out_libras/
-experiments/glass/
-experiments/out_glass/
-experiments/out_sim_1/*
-experiments/out_sim_2/*
-experiments/out_sim_3/*
-experiments/out_sim_4/*
-experiments/simulation_1/*
-experiments/simulation_2/*
-experiments/simulation_3/*
-experiments/simulation_4/*
-experiments/simulation/*
+scripts/body/
+scripts/out_body/
+scripts/iris/
+scripts/out_iris/
+scripts/libras/
+scripts/out_libras/
+scripts/glass/
+scripts/out_glass/
+scripts/out_sim_1/*
+scripts/out_sim_2/*
+scripts/out_sim_3/*
+scripts/out_sim_4/*
+scripts/simulation_1/*
+scripts/simulation_2/*
+scripts/simulation_3/*
+scripts/simulation_4/*
+scripts/simulation/*
 
 *.asv
 compared_methods/*.asv
-experiments/*.asv
+scripts/*.asv
 
+# Python package and local environments
+__pycache__/
+*.egg-info/
+/build/
+/dist/
+/.venv/
 
 
 

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multiclass Novelty Detection Demo</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><header><span class="mark" aria-hidden="true">∷</span><h1>Multiclass Novelty Detection Demo</h1><span class="divider"></span><span class="header-context">Model explorer</span></header>
+<main>
+<div class="layout"><aside>
+<section><h2>Detector</h2><label for="method">Method</label><select id="method"></select>
+<div id="params" class="pair fields"><div id="calibration-controls"><label id="cutLabel" for="cut">Decision threshold</label><div class="apply"><input id="cut" type="number" step="0.01" disabled><button id="apply" disabled>Apply</button></div></div></div>
+<button id="train" class="primary"><span id="train-label">Fit model</span><span class="arrow" aria-hidden="true">→</span></button>
+</section></aside>
+<article>
+<section class="dataset-panel" aria-labelledby="dataset-title">
+  <h2 id="dataset-title">Dataset</h2>
+  <div class="dataset-fields">
+    <div><label for="dataset">Training data</label><select id="dataset">
+      <option value="circles">Concentric circles</option>
+      <option value="lines">Horizontal lines</option>
+      <option value="parabolas">Parabolas</option>
+      <option value="custom">Custom points</option>
+    </select></div>
+    <div><label for="classes">Classes</label><input id="classes" type="number" min="1" max="500" step="1"></div>
+    <div><label for="active">Drawing class</label><select id="active"></select></div>
+  </div>
+</section>
+<div class="plotHead"><h2>Feature space</h2><div class="plotControls">
+<div class="tools" role="group" aria-label="Edit points"><button id="add" aria-pressed="true">＋ Add</button><button id="remove" aria-pressed="false">− Remove</button></div>
+<div class="tools zoomTools" role="group" aria-label="Plot zoom"><button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out" disabled>−</button><button id="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom" disabled>100%</button><button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in" disabled>+</button></div>
+</div>
+<div class="plotGrid"><label for="grid-height">Testing grid</label><select id="grid-height" aria-describedby="grid-note" disabled></select></div>
+<p class="field-note" id="grid-note" hidden></p>
+</div>
+<div class="plot"><canvas id="plot" width="960" height="640" aria-label="Feature space. Left-click to edit points. Middle-button drag to pan when zoomed in."></canvas></div>
+<div id="legend"></div><footer><span id="total"></span><span id="status" role="status">Loading datasets…</span></footer></article>
+<section class="logs-panel" aria-labelledby="log-title">
+  <div class="training-head"><h2 id="log-title">Logs</h2><span id="elapsed"></span></div>
+  <div id="training-log" role="log" aria-labelledby="log-title" tabindex="0">Fit a model to see its progress here.</div>
+</section>
+</div></main></body></html>
