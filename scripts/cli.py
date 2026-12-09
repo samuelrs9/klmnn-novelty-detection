@@ -50,6 +50,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", nargs="?", choices=DATASETS, help="show a single row (default: all three)")
     parser.add_argument("--seed", type=int, default=0, help="dataset and model seed (default: 0)")
+    parser.add_argument("--positive-class", choices=("inlier", "novelty"), default="inlier",
+                        help="positive class for reported metrics (default: inlier)")
     parser.add_argument("--pdf", action="store_true", help="save figure5.pdf instead of opening a window")
     parser.add_argument("--output-dir", type=Path, help="export the CSV and PDF to this directory")
     args = parser.parse_args(argv)
@@ -63,7 +65,7 @@ def main(argv=None):
     rows = {}
     results = []
     datasets = {args.dataset: DATASETS[args.dataset]} if args.dataset else DATASETS
-    print("Metrics treat novelty as positive. Confusion matrices use [[TN, FP], [FN, TP]].")
+    print(f"Metrics treat {args.positive_class} as positive. Confusion matrices use [[TN, FP], [FN, TP]].")
     for name, generate in datasets.items():
         data = generate(np.random.default_rng(args.seed))
         print(f"{name} | seed {args.seed} | {len(data.ytrain)} train | {len(data.ytest)} test")
@@ -76,12 +78,16 @@ def main(argv=None):
                 for start in range(0, len(data.xtest), 4096)
             ])
             report = MetricsReport.for_novelty(data.ytest, masks[method])
+            if args.positive_class == "inlier":
+                report = MetricsReport.from_confusion_matrix(report.confusion_matrix[::-1, ::-1])
             tn, fp, fn, tp = report.confusion_matrix.ravel()
             results.append(dict(dataset=name, method=method, seed=args.seed,
-                                n_train=len(data.ytrain), n_test=len(data.ytest),
+                                n_train=len(data.ytrain), n_test=len(data.ytest), positive_class=args.positive_class,
+                                precision=report.ppv[1], recall=report.tpr[1],
                                 f1=report.f1[1], mcc=report.mcc[1], afr=report.afr[1],
                                 tn=tn, fp=fp, fn=fn, tp=tp))
-            print(f"  {method.upper():<5} F1={report.f1[1]:.3f}  MCC={report.mcc[1]:.3f}"
+            print(f"  {method.upper():<5} precision={report.ppv[1]:.3f}  recall={report.tpr[1]:.3f}"
+                  f"  F1={report.f1[1]:.3f}  MCC={report.mcc[1]:.3f}"
                   f"  AFR={report.afr[1]:.3f}  {report.confusion_matrix.tolist()}")
         rows[name] = (data, masks)
 
