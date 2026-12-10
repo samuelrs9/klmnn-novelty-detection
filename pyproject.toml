@@ -13,16 +13,16 @@ dependencies = ["numpy>=1.26", "scipy>=1.11", "scikit-learn>=1.4"]
 plots = ["matplotlib>=3.8"]
 
 [project.scripts]
-novelty-demo = "scripts.cli:main"
-novelty-browser = "novelty_web_demo.browser:main"
+novelty-cli = "scripts.cli:main"
 novelty-experiment = "scripts.manager:main"
 novelty-predict = "scripts.predict:main"
 novelty-report = "scripts.reporting:main"
 novelty-plot = "scripts.plots:main"
+novelty-demo = "demo.server:main"
 
 [tool.setuptools]
-packages = ["models", "models.others", "scripts", "novelty_web_demo"]
-package-dir = {novelty_web_demo = "web-demo"}
+packages = ["models", "models.others", "scripts", "demo"]
+package-dir = {novelty_demo = "demo"}
 
 [tool.setuptools.package-data]
-novelty_web_demo = ["*.html", "*.css", "*.js"]
+novelty_demo = ["*.html", "*.css", "*.js"]
