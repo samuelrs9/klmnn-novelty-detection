@@ -1,6 +1,7 @@
 # klmnn-novelty-detection
 
-Python implementations of multiclass novelty detection using Euclidean KNN, linear LMNN, and kernel LMNN. The package also includes KNFST, kernel PCA novelty detection, one-class SVM, and multiclass SVM for comparison. [Research paper](https://doi.org/10.1016/j.eswa.2020.114193)
+Python implementations of multiclass novelty detection using Euclidean KNN, linear LMNN, and kernel LMNN. The package also includes KNFST, kernel PCA novelty detection, one-class SVM, and multiclass SVM for comparison. 
+Paper: [On novelty detection for multi-class classification using non-linear metric learning](https://doi.org/10.1016/j.eswa.2020.114193)
 
 ![Decision regions for seven novelty detectors on horizontal lines, parabolas, and concentric circles](./images/decision-regions.png)
 
