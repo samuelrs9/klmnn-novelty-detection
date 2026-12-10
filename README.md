@@ -2,6 +2,8 @@
 
 Python implementations of multiclass novelty detection using Euclidean KNN, linear LMNN, and kernel LMNN. The package also includes KNFST, kernel PCA novelty detection, one-class SVM, and multiclass SVM for comparison. [Research paper](https://doi.org/10.1016/j.eswa.2020.114193)
 
+![Decision regions for seven novelty detectors on horizontal lines, parabolas, and concentric circles](./images/decision-regions.png)
+
 ## Installation
 
 Use Python 3.11 or newer. To create and activate a Conda environment with Python 3.11, run these commands.
@@ -17,7 +19,21 @@ From the repository root, install the package with plotting support. Re-run this
 python -m pip install -e '.[plots]'
 ```
 
+## Sinthetic datasets
+
+Generate the decision-region plot shown at the top of this README. The demo uses fixed hyperparameters for each dataset and method. It runs without a grid search.
+
+```bash
+novelty-sinthetic --seed 0
+```
+
+Each run writes one row per dataset and method to `scripts/runs-demo-<timestamp>/results.csv`, including the seed, train and test counts, positive class, precision, recall, F1, MCC, AFR, and the four confusion counts. The demo counts inliers as positive by default. Pass `--positive-class novelty` to reproduce the earlier scoring convention. The figure opens in a window by default. Add `--pdf` to save it to `scripts/runs-demo-<timestamp>/figure5.pdf`, or use `--output-dir DIR` to export it to a chosen directory. Each row shows one dataset (horizontal lines, parabolas, or concentric circles). The first column shows the labeled training samples. The next seven show where each detector accepts points as known (gray) or rejects them as novel (white). To generate a single row, pass `lines`, `parabolas`, or `circles` after `novelty-sinthetic`.
+
+The presets use the original figure's neighbor counts. The remaining settings were selected by mean validation MCC on ten seeded splits in Python. [Demo presets](scripts/cli.py)
+
 ## Interactive browser demo
+
+![Multiclass Novelty Detection Demo showing the browser controls and feature space](./images/novelty-demo.png)
 
 From the repository root, start the interactive demo. The server in `demo/server.py` opens your browser and runs the Python detectors on your machine.
 
@@ -28,18 +44,6 @@ novelty-demo
 Choose a simulated dataset or **Custom points**. Set the number of classes, select a drawing class, then click anywhere in the feature-space frame to add points. Use **Remove** to delete a nearby point. Choose a detector, adjust its training parameters, and click **Fit model**. The training log shows fit progress and elapsed time. Accepted regions use muted class colors, and novel regions appear light gray. Kernel PCA shows a single accepted region because it detects novelty without assigning known classes. Change the threshold and click **Apply** to update the region using the fitted model. Editing points or training parameters requires training again.
 
 Use the **+** and **−** buttons or scroll over the plot to zoom. Hold the middle mouse button and drag to pan. Click the zoom percentage to return to the full view. The **Testing grid** menu offers scales from 1× to 5×, with grid heights of 240, 480, 720, 960, and 1280 samples. The width follows the drawing frame. Changing the scale or resizing the plot redraws the decision regions using the fitted model. The canvas also samples the simulated curves to show narrow accepted regions. Edits stay in the current browser tab. Use `novelty-demo --no-open --port 8765` to open the printed URL yourself. Press Ctrl+C in the terminal to stop the server.
-
-## Simulated demo
-
-Generate a decision-region plot in the style of Figure 5. The demo uses fixed hyperparameters for each dataset and method. It runs without a grid search.
-
-```bash
-novelty-cli --seed 0
-```
-
-Each run writes one row per dataset and method to `scripts/runs-demo-<timestamp>/results.csv`, including the seed, train and test counts, positive class, precision, recall, F1, MCC, AFR, and the four confusion counts. The demo counts inliers as positive by default. Pass `--positive-class novelty` to reproduce the earlier scoring convention. The figure opens in a window by default. Add `--pdf` to save it to `scripts/runs-demo-<timestamp>/figure5.pdf`, or use `--output-dir DIR` to export it to a chosen directory. Each row shows one dataset (horizontal lines, parabolas, or concentric circles). The first column shows the labeled training samples. The next seven show where each detector accepts points as known (gray) or rejects them as novel (white). To generate a single row, pass `lines`, `parabolas`, or `circles` after `novelty-cli`.
-
-The presets use the original figure's neighbor counts. The remaining settings were selected by mean validation MCC on ten seeded splits in Python. [Demo presets](scripts/cli.py)
 
 ## Python API
 
@@ -162,24 +166,6 @@ novelty-plot boxplot "$circles_run"
 ```
 
 The standalone command saves PDFs in the run's `plots/` directory. Class plots support two or three zero-based feature indices via `--features`. Calibration curves show mean validation scores with the other settings fixed to the selected configuration. Passing two parameter names draws a heatmap. Box plots compare per-split MCC and average false rate (AFR) by default. They use separate evaluation scores when available, otherwise they use validation scores for the selected settings. Use `--source calibration` to explicitly plot from calibration.
-
-### Local MNIST data
-
-Place the MNIST training IDX files under `datasets/mnist/`. The loader accepts `train-images.idx3-ubyte` and `train-labels.idx1-ubyte`, their hyphenated equivalents, and gzip-compressed copies.
-
-```python
-from scripts.datasets import Datasets
-
-X, y = Datasets("datasets").load_mnist(num_samples=1000)
-```
-
-Each image is a row of unscaled pixels in IDX order. Labels are shifted to 1–10. Omit `num_samples` to load all training rows.
-
-## Tests
-
-```bash
-python -m unittest discover -s tests
-```
 
 ## Citation
 
