@@ -516,7 +516,7 @@ fetch("/config").then(r=>r.json()).then(result=>{
     gridControl.add(new Option("Server default"));
     const note = el("grid-note");
     note.hidden = false;
-    note.textContent = "Restart novelty-browser and reload this page to enable grid resolution controls.";
+    note.textContent = "Restart novelty-demo and reload this page to enable grid resolution controls.";
   }
   selectDataset();
   setZoom(1);

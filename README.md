@@ -11,7 +11,7 @@ conda create --name klmnn python=3.11 pip
 conda activate klmnn
 ```
 
-From the repository root, install the package with plotting support.
+From the repository root, install the package with plotting support. Re-run this command after pulling changes that rename commands or move their Python packages.
 
 ```bash
 python -m pip install -e '.[plots]'
@@ -19,25 +19,25 @@ python -m pip install -e '.[plots]'
 
 ## Interactive browser demo
 
-From the repository root, start the local explorer. It opens in your browser and runs the Python detectors on your machine.
+From the repository root, start the interactive demo. The server in `demo/server.py` opens your browser and runs the Python detectors on your machine.
 
 ```bash
-novelty-browser
+novelty-demo
 ```
 
 Choose a simulated dataset or **Custom points**. Set the number of classes, select a drawing class, then click anywhere in the feature-space frame to add points. Use **Remove** to delete a nearby point. Choose a detector, adjust its training parameters, and click **Fit model**. The training log shows fit progress and elapsed time. Accepted regions use muted class colors, and novel regions appear light gray. Kernel PCA shows a single accepted region because it detects novelty without assigning known classes. Change the threshold and click **Apply** to update the region using the fitted model. Editing points or training parameters requires training again.
 
-Use the **+** and **−** buttons or scroll over the plot to zoom. Hold the middle mouse button and drag to pan. Click the zoom percentage to return to the full view. The **Testing grid** menu offers scales from 1× to 5×, with grid heights of 240, 480, 720, 960, and 1280 samples. The width follows the drawing frame. Changing the scale or resizing the plot redraws the decision regions using the fitted model. The canvas also samples the simulated curves to show narrow accepted regions. Edits stay in the current browser tab. Use `novelty-browser --no-open --port 8765` to open the printed URL yourself. Press Ctrl+C in the terminal to stop the server.
+Use the **+** and **−** buttons or scroll over the plot to zoom. Hold the middle mouse button and drag to pan. Click the zoom percentage to return to the full view. The **Testing grid** menu offers scales from 1× to 5×, with grid heights of 240, 480, 720, 960, and 1280 samples. The width follows the drawing frame. Changing the scale or resizing the plot redraws the decision regions using the fitted model. The canvas also samples the simulated curves to show narrow accepted regions. Edits stay in the current browser tab. Use `novelty-demo --no-open --port 8765` to open the printed URL yourself. Press Ctrl+C in the terminal to stop the server.
 
 ## Simulated demo
 
 Generate a decision-region plot in the style of Figure 5. The demo uses fixed hyperparameters for each dataset and method. It runs without a grid search.
 
 ```bash
-novelty-demo --seed 0
+novelty-cli --seed 0
 ```
 
-Each run writes one row per dataset and method to `scripts/runs-demo-<timestamp>/results.csv`, including the seed, train and test counts, positive class, precision, recall, F1, MCC, AFR, and the four confusion counts. The demo counts inliers as positive by default. Pass `--positive-class novelty` to reproduce the earlier scoring convention. The figure opens in a window by default. Add `--pdf` to save it to `scripts/runs-demo-<timestamp>/figure5.pdf`, or use `--output-dir DIR` to export it to a chosen directory. Each row shows one dataset (horizontal lines, parabolas, or concentric circles). The first column shows the labeled training samples. The next seven show where each detector accepts points as known (gray) or rejects them as novel (white). To generate a single row, pass `lines`, `parabolas`, or `circles` after `novelty-demo`.
+Each run writes one row per dataset and method to `scripts/runs-demo-<timestamp>/results.csv`, including the seed, train and test counts, positive class, precision, recall, F1, MCC, AFR, and the four confusion counts. The demo counts inliers as positive by default. Pass `--positive-class novelty` to reproduce the earlier scoring convention. The figure opens in a window by default. Add `--pdf` to save it to `scripts/runs-demo-<timestamp>/figure5.pdf`, or use `--output-dir DIR` to export it to a chosen directory. Each row shows one dataset (horizontal lines, parabolas, or concentric circles). The first column shows the labeled training samples. The next seven show where each detector accepts points as known (gray) or rejects them as novel (white). To generate a single row, pass `lines`, `parabolas`, or `circles` after `novelty-cli`.
 
 The presets use the original figure's neighbor counts. The remaining settings were selected by mean validation MCC on ten seeded splits in Python. [Demo presets](scripts/cli.py)
 
@@ -75,7 +75,7 @@ The comparison detectors support `fit(X_train, y_train)`, `predict(X_test)`, and
 
 ### Custom runs
 
-`python -m scripts.manager` selects settings by mean validation Matthews correlation coefficient (MCC). Use `--repetitions`, `--grid-points`, and `--max-neighbors` to control the search. Repeat `--method` to run a subset of detectors. Use `--datasets-dir` if the real datasets are stored outside the repository's `datasets/` directory.
+`novelty-experiment` selects settings by mean validation Matthews correlation coefficient (MCC). Use `--repetitions`, `--grid-points`, and `--max-neighbors` to control the search. Repeat `--method` to run a subset of detectors. Use `--datasets-dir` if the real datasets are stored outside the repository's `datasets/` directory.
 
 Run the commands from the repository root. Each experiment creates a new directory at `scripts/runs-<experiment-name>-<timestamp>/` and prints its path when it finishes. The directory name uses a UTC timestamp with microsecond precision. Pass `--output-dir` to choose a different location.
 
@@ -87,9 +87,9 @@ Run the commands from the repository root. Each experiment creates a new directo
 
 ```bash
 # Run just the four comparison methods on Iris. Omit the method flags to run all seven detectors.
-python -m scripts.manager iris --method knfst --method kpca --method osvm --method mcsvm
-python -m scripts.manager circles --repetitions 2 --grid-points 2
-python -m scripts.manager scaling \
+novelty-experiment iris --method knfst --method kpca --method osvm --method mcsvm
+novelty-experiment circles --repetitions 2 --grid-points 2
+novelty-experiment scaling \
   --sample-counts 100 200 --fixed-sample-count 100 --fixed-dimension 2 \
   --dimensions 2 3 --test-points 100 --test-repetitions 2 --repetitions 2 --grid-points 2
 ```
@@ -129,17 +129,17 @@ Set `circles_run` to the path printed by the circles experiment.
 
 ```bash
 circles_run='scripts/runs-circles-<timestamp>'
-python -m scripts.predict "$circles_run"
-python -m scripts.predict "$circles_run" --method klmnn --queries queries.npy --output-dir "$circles_run/new-prediction"
-python -m scripts.predict "$circles_run" --knn-grid
-python -m scripts.reporting "$circles_run"
+novelty-predict "$circles_run"
+novelty-predict "$circles_run" --method klmnn --queries queries.npy --output-dir "$circles_run/new-prediction"
+novelty-predict "$circles_run" --knn-grid
+novelty-report "$circles_run"
 ```
 
-`python -m scripts.predict` refits the saved settings without repeating the search. It uses the saved evaluation splits when available and falls back to the calibration splits. Replayed calibration scores are summarized in `validation_replay_summary.csv`. Use `--splits` to choose a split archive and `--split` to select one zero-based split. The default output is the run's `prediction/` directory. Prediction keys follow the format `klmnn_0`, with the output split numbering starting at zero.
+`novelty-predict` refits the saved settings without repeating the search. It uses the saved evaluation splits when available and falls back to the calibration splits. Replayed calibration scores are summarized in `validation_replay_summary.csv`. Use `--splits` to choose a split archive and `--split` to select one zero-based split. The default output is the run's `prediction/` directory. Prediction keys follow the format `klmnn_0`, with the output split numbering starting at zero.
 
 Pass `--queries` with a two-dimensional NumPy feature array to use the training rows from one saved split, defaulting to split zero. This writes `predictions.npz` and `prediction_timing.csv`. For runs that saved training-only feature scaling, the command applies that scaling to the query rows. Older archives without scaling parameters require queries in the same feature space as their saved training rows.
 
-Calibration writes `knn_grid_summary.csv` with the best mean validation MCC and associated scores for each method and `K`/`kappa` pair. It also writes `knn_best.json` with each neighbor method's overall best configuration. Use `python -m scripts.reporting` to generate those reports from an existing calibration CSV and `python -m scripts.predict --knn-grid` to predict using the best configuration for every pair.
+Calibration writes `knn_grid_summary.csv` with the best mean validation MCC and associated scores for each method and `K`/`kappa` pair. It also writes `knn_best.json` with each neighbor method's overall best configuration. Use `novelty-report` to generate those reports from an existing calibration CSV and `novelty-predict --knn-grid` to predict using the best configuration for every pair.
 
 KLMNN evaluation and standalone prediction save `klmnn_diagnostics_<split>.npz` with the training kernel basis, retained eigenvalues, centering and scaling parameters, LMNN transform, and class radii. A fitted KLMNN detector exposes the same arrays through `projection_diagnostics()`.
 
@@ -149,16 +149,16 @@ Install the plotting extra for PDF output. Pass `--plots` to `lines`, `parabolas
 
 ```bash
 python -m pip install -e '.[plots]'
-python -m scripts.manager circles --plots --repetitions 2 --grid-points 2
+novelty-experiment circles --plots --repetitions 2 --grid-points 2
 ```
 
 Use `circles_run` from the prediction examples or set it to the new run path printed by the command above.
 
 ```bash
-python -m scripts.plots classes "$circles_run" --partition eval
-python -m scripts.plots calibration "$circles_run" --method klmnn
-python -m scripts.plots calibration "$circles_run" --method klmnn --parameter threshold degree
-python -m scripts.plots boxplot "$circles_run"
+novelty-plot classes "$circles_run" --partition eval
+novelty-plot calibration "$circles_run" --method klmnn
+novelty-plot calibration "$circles_run" --method klmnn --parameter threshold degree
+novelty-plot boxplot "$circles_run"
 ```
 
 The standalone command saves PDFs in the run's `plots/` directory. Class plots support two or three zero-based feature indices via `--features`. Calibration curves show mean validation scores with the other settings fixed to the selected configuration. Passing two parameter names draws a heatmap. Box plots compare per-split MCC and average false rate (AFR) by default. They use separate evaluation scores when available, otherwise they use validation scores for the selected settings. Use `--source calibration` to explicitly plot from calibration.
